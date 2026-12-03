@@ -1,13 +1,11 @@
+// src/components/templates/BookstoreTemplate.tsx
 'use client';
 
 import React from 'react';
 import { motion, useScroll, useSpring } from 'framer-motion';
-import { useBookstore } from '@/context/BookstoreContext';
-import { LibraryAmbientBackground } from '@/components/atoms/LibraryAmbientBackground';
+import { FloatingPetalsBackground } from '@/components/atoms/FloatingPetalsBackground';
 import { Navbar } from '@/components/organisms/Navbar';
 import { Footer } from '@/components/organisms/Footer';
-import { CartDrawer } from '@/components/organisms/CartDrawer';
-import { CheckoutModal } from '@/components/organisms/CheckoutModal';
 
 interface BookstoreTemplateProps {
   children: React.ReactNode;
@@ -25,12 +23,10 @@ export const BookstoreTemplate: React.FC<BookstoreTemplateProps> = ({
     restDelta: 0.001,
   });
 
-  const { cartItems, clearCart, isCheckoutOpen, setIsCheckoutOpen } =
-    useBookstore();
-
   return (
     <div className="relative min-h-screen bg-[#fbf8f2] text-[#1f1d1b]">
-      <LibraryAmbientBackground />
+      {/* Fondo de hojas y flores flotando suavemente en toda la web */}
+      <FloatingPetalsBackground count={14} />
 
       {showProgressBar && (
         <motion.div
@@ -46,15 +42,6 @@ export const BookstoreTemplate: React.FC<BookstoreTemplateProps> = ({
 
         <Footer />
       </div>
-
-      <CartDrawer />
-
-      <CheckoutModal
-        isOpen={isCheckoutOpen}
-        onClose={() => setIsCheckoutOpen(false)}
-        items={cartItems}
-        onPaymentSuccess={clearCart}
-      />
     </div>
   );
 };

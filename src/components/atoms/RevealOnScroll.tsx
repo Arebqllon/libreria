@@ -4,7 +4,7 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 
-interface RevealOnScrollProps {
+export interface RevealOnScrollProps {
   children: React.ReactNode;
   className?: string;
   delay?: number;
@@ -15,23 +15,21 @@ export const RevealOnScroll: React.FC<RevealOnScrollProps> = ({
   className = '',
   delay = 0,
 }) => {
-  const shouldReduceMotion = useReducedMotion();
+  const prefersReducedMotion = useReducedMotion();
 
-  if (shouldReduceMotion) {
+  if (prefersReducedMotion) {
     return <div className={className}>{children}</div>;
   }
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 18 }}
+      initial={{ opacity: 1, y: 12 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
+      viewport={{ once: true, amount: 'some' }}
+      transition={{ duration: 0.35, ease: 'easeOut', delay }}
       className={className}
     >
       {children}
     </motion.div>
   );
 };
-
-export default RevealOnScroll;

@@ -150,6 +150,7 @@ export const HeroSection3D: React.FC<HeroSection3DProps> = ({
     {}
   );
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const didMountRef = useRef<boolean>(false);
 
   const currentItem = items[activeIndex] ?? ORDERED_HERO_ITEMS[0];
 
@@ -186,18 +187,22 @@ export const HeroSection3D: React.FC<HeroSection3DProps> = ({
       if (Date.now() < pausedUntil) {
         return;
       }
-      setActiveIndex((prev) => {
-        const next = (prev + 1) % items.length;
-        const targetBook = items[next]?.book;
-        if (targetBook) {
-          onSelectBookToRead(targetBook);
-        }
-        return next;
-      });
+      setActiveIndex((prev) => (prev + 1) % items.length);
     }, AUTO_ADVANCE_MS);
 
     return () => clearInterval(interval);
-  }, [items, pausedUntil, onSelectBookToRead]);
+  }, [items.length, pausedUntil]);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    const targetBook = items[activeIndex]?.book;
+    if (targetBook) {
+      onSelectBookToRead(targetBook);
+    }
+  }, [activeIndex, items, onSelectBookToRead]);
 
   useEffect(() => {
     if (pausedUntil <= Date.now()) return;
@@ -262,7 +267,6 @@ export const HeroSection3D: React.FC<HeroSection3DProps> = ({
 
   return (
     <section className="relative min-h-[720px] w-full overflow-hidden bg-[#181512] text-[#fffdf9] lg:min-h-[780px]">
-      {/* Fondo animado con transición rápida y sin esperas */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
@@ -277,7 +281,10 @@ export const HeroSection3D: React.FC<HeroSection3DProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 0.78 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: prefersReducedMotion ? 0.1 : 0.3, ease: 'easeOut' }}
+            transition={{
+              duration: prefersReducedMotion ? 0.1 : 0.3,
+              ease: 'easeOut',
+            }}
             className="absolute inset-0 h-full w-full object-cover object-center"
           />
         </AnimatePresence>
@@ -285,7 +292,6 @@ export const HeroSection3D: React.FC<HeroSection3DProps> = ({
         <div className="absolute inset-0 bg-linear-to-r from-[#141210]/86 via-[#141210]/55 to-[#141210]/30" />
         <div className="absolute inset-0 bg-linear-to-t from-[#141210]/35 via-transparent to-[#141210]/22" />
 
-        {/* Difuminado inferior ligero y transparente sin línea de corte */}
         <div
           style={{
             background:
@@ -297,7 +303,6 @@ export const HeroSection3D: React.FC<HeroSection3DProps> = ({
 
       <div className="relative z-10 mx-auto flex min-h-[720px] max-w-7xl flex-col justify-between px-4 pt-12 pb-28 sm:px-6 sm:pb-32 lg:min-h-[780px] lg:px-8 lg:pt-16">
         <div className="my-auto grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-12">
-          {/* Izquierda: información detallada del libro en fondo */}
           <div className="lg:col-span-3">
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div
@@ -356,7 +361,6 @@ export const HeroSection3D: React.FC<HeroSection3DProps> = ({
             </AnimatePresence>
           </div>
 
-          {/* Derecha: libros recostados a la derecha, rotación rápida y efecto 3D solo en hover */}
           <div className="flex w-full justify-end lg:col-span-9 lg:pl-12">
             <div
               style={{ perspective: '1200px' }}
@@ -396,7 +400,6 @@ export const HeroSection3D: React.FC<HeroSection3DProps> = ({
                     }}
                     className="group relative flex flex-col overflow-hidden rounded-2xl border border-[#fffdf9]/20 bg-[#1c1815]/95 text-left shadow-[0_12px_28px_rgba(0,0,0,0.45)] transition-colors duration-200 hover:border-[#e8b896]/90 hover:shadow-[0_24px_50px_rgba(0,0,0,0.72),0_0_28px_rgba(232,184,150,0.3)] cursor-pointer"
                   >
-                    {/* Efecto tecnológico y reflejo 3D únicamente al hacer hover */}
                     <div
                       aria-hidden="true"
                       style={{
@@ -459,7 +462,6 @@ export const HeroSection3D: React.FC<HeroSection3DProps> = ({
           </div>
         </div>
 
-        {/* Botones de acción alineados abajo */}
         <div className="mt-10 flex flex-wrap items-center gap-3 pt-4">
           <Link href="/categorias">
             <Button variant="terracotta" size="lg">

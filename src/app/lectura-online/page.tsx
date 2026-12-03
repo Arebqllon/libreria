@@ -12,16 +12,10 @@ import {
   Lock,
   Package,
   Sparkles,
-  Unlock,
   X,
 } from 'lucide-react';
 import { BookstoreTemplate } from '@/components/templates/BookstoreTemplate';
 import { useBookstore } from '@/context/BookstoreContext';
-import {
-  GutendexBookItem,
-  pickPlainTextUrl,
-  splitTextIntoChapters,
-} from '@/lib/gutenbergReader';
 
 type ReaderMood =
   | 'lluvia-nocturna'
@@ -45,30 +39,35 @@ interface ChapterShape {
 
 interface ReaderBookShape {
   id?: string;
+  slug?: string;
   title?: string;
   author?: string;
   category?: string;
-  synopsis?: string;
-  description?: string;
   price?: number;
   digitalPrice?: number;
   gifUrl?: string;
   isUnlocked?: boolean;
-  gutenbergId?: number;
-  formats?: Record<string, string>;
   chapters?: ChapterShape[];
 }
 
 interface ReaderBookstoreContext {
   activeReadingBook?: ReaderBookShape;
-  books?: ReaderBookShape[];
   setActiveReadingBook?: (book: ReaderBookShape) => void;
   isBookUnlocked?: (bookId?: string) => boolean;
   unlockedBookIds?: string[];
   buyOnlineAndGoToCart?: (book: ReaderBookShape) => void;
   addToCart?: (
     book: ReaderBookShape,
-    options?: { format?: 'physical' | 'online'; unlocksReading?: boolean }
+    options?: {
+      format?: 'physical' | 'online';
+      unlocksReading?: boolean;
+      openDrawer?: boolean;
+    }
+  ) => void;
+  updateQuantity?: (
+    bookId: string,
+    quantity: number,
+    format?: 'physical' | 'online'
   ) => void;
   setIsCartOpen?: (open: boolean) => void;
 }
@@ -89,54 +88,101 @@ const MOOD_LABELS: Record<ReaderMood, string> = {
   'cosmos-desierto': 'Horizonte Cósmico y Desierto',
 };
 
-const MOOD_GIPHY_QUERIES: Record<ReaderMood, string> = {
-  'lluvia-nocturna': 'rain cozy night window reading aesthetic',
-  'tormenta-epica': 'dramatic storm lightning clouds epic landscape',
-  'atelier-tarde': 'warm sunset studio desk lamp creative',
-  'bosque-brumoso': 'misty forest trees fog atmospheric',
-  'cosmos-desierto': 'desert dunes starry night cosmos sci fi',
+// GIF propio por libro (ajusta el nombre del archivo en /gifs/ según tu carpeta public/gifs)
+const BOOK_GIF_MAP: Record<string, string> = {
+  'alicia en el pais de las maravillas': '/gifs/categoria-fantasia.gif',
+  alicia: '/gifs/categoria-fantasia.gif',
+  'cuento de navidad': '/gifs/cuento-de-navidad.gif',
+  'cumbres borrascosas': '/gifs/cumbres-borrascosas.gif',
+  cumbres: '/gifs/cumbres-borrascosas.gif',
+  'la guerra de los mundos': '/gifs/categoria-ciencia-ficcion.gif',
+  'guerra de los mundos': '/gifs/categoria-ciencia-ficcion.gif',
+  dune: '/gifs/dune.gif',
+  'la historia interminable': '/gifs/la-historia-interminable.gif',
+  'historia interminable': '/gifs/la-historia-interminable.gif',
+  'el hobbit': '/gifs/el-hobbit.gif',
+  hobbit: '/gifs/el-hobbit.gif',
+  'la iliada': '/gifs/la-iliada.gif',
+  iliada: '/gifs/la-iliada.gif',
+  hamlet: '/gifs/hamlet.gif',
+  'el retrato de dorian gray': '/gifs/el-retrato-de-dorian-gray.gif',
+  'dorian gray': '/gifs/el-retrato-de-dorian-gray.gif',
+  'las aventuras de huckleberry finn':
+    '/gifs/las-aventuras-de-huckleberry-finn.gif',
+  'huckleberry finn': '/gifs/las-aventuras-de-huckleberry-finn.gif',
 };
 
+function normalizeText(value?: string): string {
+  return (value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function inferBookMood(book?: ReaderBookShape): ReaderMood {
-  const hint = `${book?.category ?? ''} ${book?.title ?? ''}`.toLowerCase();
+  const hint = normalizeText(
+    `${book?.category ?? ''} ${book?.title ?? ''} ${book?.slug ?? ''}`
+  );
   if (
     hint.includes('ciencia') ||
-    hint.includes('ficción') ||
-    hint.includes('dune') ||
-    hint.includes('mundos')
+    hint.includes('ficcion') ||
+    hint.includes('guerra') ||
+    hint.includes('mundos') ||
+    hint.includes('dune')
   ) {
     return 'cosmos-desierto';
   }
   if (
     hint.includes('fantas') ||
     hint.includes('bosque') ||
-    hint.includes('alicia')
+    hint.includes('alicia') ||
+    hint.includes('cumbres') ||
+    hint.includes('interminable') ||
+    hint.includes('hobbit')
   ) {
     return 'bosque-brumoso';
   }
   if (
-    hint.includes('diseño') ||
+    hint.includes('diseno') ||
     hint.includes('arte') ||
+    hint.includes('ilustracion') ||
     hint.includes('taller')
   ) {
     return 'atelier-tarde';
   }
   if (
-    hint.includes('clásic') ||
-    hint.includes('ilíada') ||
-    hint.includes('guerra')
+    hint.includes('clasic') ||
+    hint.includes('iliada') ||
+    hint.includes('hamlet') ||
+    hint.includes('dorian') ||
+    hint.includes('huckleberry') ||
+    hint.includes('finn')
   ) {
     return 'tormenta-epica';
   }
   return 'lluvia-nocturna';
 }
 
-function resolveBackgroundGif(
-  mood: ReaderMood,
-  bookGifUrl: string | undefined,
-  apiGifByMood: Partial<Record<ReaderMood, string>>
-): string {
-  return apiGifByMood[mood] || bookGifUrl || MOOD_LOCAL_FALLBACKS[mood];
+function resolveBookGif(book?: ReaderBookShape): string {
+  if (book?.gifUrl) return book.gifUrl;
+
+  const haystacks = [
+    normalizeText(book?.title),
+    normalizeText(book?.slug),
+    normalizeText(book?.id),
+  ].filter(Boolean);
+
+  for (const [key, gifPath] of Object.entries(BOOK_GIF_MAP)) {
+    const cleanKey = normalizeText(key);
+    if (haystacks.some((text) => text.includes(cleanKey))) {
+      return gifPath;
+    }
+  }
+
+  return MOOD_LOCAL_FALLBACKS[inferBookMood(book)];
 }
 
 function extractParagraphs(chapter?: ChapterShape | null): string[] {
@@ -165,69 +211,34 @@ function extractParagraphs(chapter?: ChapterShape | null): string[] {
   return [];
 }
 
-function buildBookChapters(
+function buildLocalChapters(
   book: ReaderBookShape,
-  isUnlocked: boolean,
-  externalFullText?: string
+  isUnlocked: boolean
 ): ChapterShape[] {
   const existing = Array.isArray(book.chapters) ? book.chapters : [];
   const title = book.title || 'Obra Literaria';
-  const author = book.author || 'Autor Destacado';
   const mood = inferBookMood(book);
+  const bookGif = resolveBookGif(book);
 
-  const parsedFromApi = externalFullText
-    ? splitTextIntoChapters(externalFullText, title)
-    : [];
-
-  const sourcePool =
-    parsedFromApi.length >= 2
-      ? parsedFromApi
-      : existing.length >= 2
-      ? existing
-      : [];
-
-  const summaryText = (book.synopsis ?? book.description ?? '').trim();
-
-  if (sourcePool.length >= 2) {
-    const visibleChapters = isUnlocked
-      ? sourcePool
-      : sourcePool.slice(0, Math.max(4, sourcePool.length));
-
-    return visibleChapters.map((capItem, idx) => {
-      const requiresPayment = !isUnlocked && idx >= 3;
-      return {
-        id: `cap-${idx + 1}`,
-        number: idx + 1,
-        title: capItem.title || `Capítulo ${idx + 1}`,
-        body: typeof capItem.body === 'string' ? capItem.body : '',
-        mood,
-        moodLabel: MOOD_LABELS[mood],
-        gifQuery: MOOD_GIPHY_QUERIES[mood],
-        gifUrl: book.gifUrl || MOOD_LOCAL_FALLBACKS[mood],
-        isPremium: requiresPayment,
-      };
-    });
-  }
-
-  // Para libros sin texto completo cargado en API pública, mostramos su ficha/sinopsis en Cap. 1
-  const previewParagraphs = summaryText
-    ? [summaryText]
-    : [
-        `"${title}" de ${author}. Esta obra no cuenta con texto íntegro abierto en la API pública de dominio público; selecciona un título con texto disponible en el catálogo para leer sus capítulos completos.`,
-      ];
-
-  const count = isUnlocked ? 4 : 4;
-  return Array.from({ length: count }, (_, idx) => {
+  return existing.map((capItem, idx) => {
     const requiresPayment = !isUnlocked && idx >= 3;
+    const chapterBody =
+      typeof capItem.body === 'string' && capItem.body.trim().length > 0
+        ? capItem.body.trim()
+        : Array.isArray(capItem.content)
+        ? capItem.content.join('\n\n').trim()
+        : typeof capItem.content === 'string'
+        ? capItem.content.trim()
+        : '';
+
     return {
-      id: `cap-${idx + 1}`,
-      number: idx + 1,
-      title: idx === 0 ? `${title} · Ficha de lectura` : `Capítulo ${idx + 1}`,
-      body: idx === 0 ? previewParagraphs.join('\n\n') : '',
+      id: capItem.id ?? `cap-${idx + 1}`,
+      number: capItem.number ?? idx + 1,
+      title: capItem.title || `${title} · Capítulo ${idx + 1}`,
+      body: chapterBody,
       mood,
       moodLabel: MOOD_LABELS[mood],
-      gifQuery: MOOD_GIPHY_QUERIES[mood],
-      gifUrl: book.gifUrl || MOOD_LOCAL_FALLBACKS[mood],
+      gifUrl: bookGif,
       isPremium: requiresPayment,
     };
   });
@@ -237,110 +248,62 @@ export default function LecturaOnlinePage() {
   const router = useRouter();
   const bookstore = useBookstore() as unknown as ReaderBookstoreContext;
   const chaptersStripRef = useRef<HTMLDivElement | null>(null);
+  const purchaseLockRef = useRef<boolean>(false);
 
   const [apiBooks, setApiBooks] = useState<ReaderBookShape[]>([]);
   const [selectedBookId, setSelectedBookId] = useState<string>('');
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [unlockedFromStorage, setUnlockedFromStorage] = useState<string[]>([]);
   const [isMarqueePaused, setIsMarqueePaused] = useState<boolean>(false);
-  const [isLoadingChapters, setIsLoadingChapters] = useState<boolean>(false);
+  const [isLoadingCatalog, setIsLoadingCatalog] = useState<boolean>(true);
   const [paywallChapterNumber, setPaywallChapterNumber] = useState<
     number | null
   >(null);
-  const [apiGifByMood, setApiGifByMood] = useState<
-    Partial<Record<ReaderMood, string>>
-  >({});
 
   useEffect(() => {
     let active = true;
-    async function fetchCatalogFromGutendex() {
+    async function fetchLocalTxtBooks() {
+      setIsLoadingCatalog(true);
       try {
-        const [res1, res2] = await Promise.all([
-          fetch('https://gutendex.com/books?page=1'),
-          fetch('https://gutendex.com/books?page=2'),
-        ]);
+        const res = await fetch('/api/reader-books', { cache: 'no-store' });
+        const data = res.ok ? await res.json() : { books: [] };
+        const items: ReaderBookShape[] = Array.isArray(data?.books)
+          ? data.books
+          : [];
 
-        const data1 = res1.ok ? await res1.json() : { results: [] };
-        const data2 = res2.ok ? await res2.json() : { results: [] };
-
-        const combinedItems: GutendexBookItem[] = [
-          ...(Array.isArray(data1?.results) ? data1.results : []),
-          ...(Array.isArray(data2?.results) ? data2.results : []),
-        ].slice(0, 24);
-
-        const mapped: ReaderBookShape[] = combinedItems.map((item) => {
-          const category =
-            item.subjects?.[0]?.split('--')?.[0]?.trim() || 'Clásicos';
-          const mood = inferBookMood({ title: item.title, category });
-          return {
-            id: `gutendex-${item.id}`,
-            title: item.title || 'Clásico Universal',
-            author: item.authors?.[0]?.name || 'Autor Clásico',
-            category,
-            price: 45000,
-            digitalPrice: 22500,
-            gutenbergId: item.id,
-            formats: item.formats,
-            gifUrl: MOOD_LOCAL_FALLBACKS[mood],
-          };
-        });
-
-        if (active && mapped.length > 0) {
-          setApiBooks(mapped);
+        if (active) {
+          setApiBooks(items);
         }
       } catch {
-        // Respaldo con libros locales del contexto
+        if (active) {
+          setApiBooks([]);
+        }
+      } finally {
+        if (active) {
+          setIsLoadingCatalog(false);
+        }
       }
     }
 
-    fetchCatalogFromGutendex();
+    fetchLocalTxtBooks();
     return () => {
       active = false;
     };
   }, []);
 
-  const allBooks = useMemo<ReaderBookShape[]>(() => {
-    const localList = Array.isArray(bookstore.books) ? bookstore.books : [];
-    const seen = new Set<string>();
-    const combined: ReaderBookShape[] = [];
-
-    for (const item of [...localList, ...apiBooks]) {
-      const id = String(item.id ?? item.title ?? combined.length);
-      if (!seen.has(id)) {
-        seen.add(id);
-        combined.push({ ...item, id });
-      }
-    }
-
-    if (combined.length === 0) {
-      combined.push({
-        id: 'default-libro-1',
-        title: 'El Taller del Ciprés',
-        author: 'CasaLectora Ediciones',
-        category: 'Fantasía',
-        price: 48000,
-        digitalPrice: 24000,
-        gifUrl: '/gifs/categoria-fantasia.gif',
-      });
-    }
-
-    return combined;
-  }, [bookstore.books, apiBooks]);
+  const allBooks = useMemo<ReaderBookShape[]>(() => apiBooks, [apiBooks]);
 
   useEffect(() => {
-    const activeId =
-      bookstore.activeReadingBook?.id !== undefined
-        ? String(bookstore.activeReadingBook.id)
-        : '';
-    if (activeId && allBooks.some((b) => String(b.id) === activeId)) {
-      setSelectedBookId(activeId);
-      setCurrentIndex(0);
+    if (allBooks.length === 0) {
+      setSelectedBookId('');
       return;
     }
-    if (!selectedBookId && allBooks.length > 0) {
+    const exists = allBooks.some((b) => String(b.id) === selectedBookId);
+    if (!selectedBookId || !exists) {
       setSelectedBookId(String(allBooks[0].id));
+      setCurrentIndex(0);
     }
-  }, [bookstore.activeReadingBook?.id, allBooks, selectedBookId]);
+  }, [allBooks, selectedBookId]);
 
   const book = useMemo(
     () =>
@@ -374,110 +337,25 @@ export default function LecturaOnlinePage() {
         : false)
     : false;
 
-  useEffect(() => {
-    if (!book?.gutenbergId) return;
-    if (Array.isArray(book.chapters) && book.chapters.length >= 2) return;
-
-    let active = true;
-    async function loadFullBookChapters() {
-      setIsLoadingChapters(true);
-      try {
-        const sourceUrl = pickPlainTextUrl({
-          id: book!.id ?? book!.gutenbergId!,
-          gutenbergId: book!.gutenbergId,
-          formats: book!.formats,
-        });
-
-        const res = await fetch(
-          `/api/gutendex-text?url=${encodeURIComponent(sourceUrl)}`
-        );
-        if (!res.ok) return;
-        const fullText = await res.text();
-        if (active && fullText && fullText.length > 600) {
-          const parsedChapters = buildBookChapters(
-            book!,
-            isUnlocked,
-            fullText
-          );
-          setApiBooks((prev) =>
-            prev.map((item) =>
-              String(item.id) === String(book!.id)
-                ? { ...item, chapters: parsedChapters }
-                : item
-            )
-          );
-        }
-      } catch {
-        // Mantener capítulos disponibles
-      } finally {
-        if (active) setIsLoadingChapters(false);
-      }
-    }
-
-    loadFullBookChapters();
-    return () => {
-      active = false;
-    };
-  }, [book, isUnlocked]);
-
   const chapters = useMemo(
-    () => (book ? buildBookChapters(book, isUnlocked) : []),
+    () => (book ? buildLocalChapters(book, isUnlocked) : []),
     [book, isUnlocked]
   );
 
-  const currentChapter = chapters[currentIndex] ?? chapters[0];
+  const safeChapterIndex =
+    chapters.length > 0 ? Math.min(currentIndex, chapters.length - 1) : 0;
+  const currentChapter = chapters[safeChapterIndex] ?? chapters[0];
   const paragraphs = extractParagraphs(currentChapter);
-  const isChapterLocked = !isUnlocked && currentIndex >= 3;
+  const isChapterLocked = !isUnlocked && safeChapterIndex >= 3;
 
-  const activeMood = useMemo(() => inferBookMood(book), [book]);
-
-  useEffect(() => {
-    const query = MOOD_GIPHY_QUERIES[activeMood];
-    const apiKey = process.env.NEXT_PUBLIC_GIPHY_API_KEY;
-    if (!query || !apiKey || apiGifByMood[activeMood]) return;
-
-    let active = true;
-    async function fetchMoodGif() {
-      try {
-        const res = await fetch(
-          `https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(
-            apiKey!
-          )}&q=${encodeURIComponent(query)}&limit=1&rating=g`
-        );
-        if (!res.ok) return;
-        const json = await res.json();
-        const gifUrl =
-          json?.data?.[0]?.images?.original?.url ||
-          json?.data?.[0]?.images?.downsized?.url;
-        if (active && gifUrl) {
-          setApiGifByMood((prev) => ({ ...prev, [activeMood]: gifUrl }));
-        }
-      } catch {
-        // Respaldo automático al GIF local
-      }
-    }
-    fetchMoodGif();
-    return () => {
-      active = false;
-    };
-  }, [activeMood, apiGifByMood]);
-
-  const backgroundGifUrl = resolveBackgroundGif(
-    activeMood,
-    book?.gifUrl,
-    apiGifByMood
-  );
+  const backgroundGifUrl = resolveBookGif(book);
 
   const physicalPrice = book?.price ?? 48000;
   const onlinePrice = book?.digitalPrice ?? Math.round(physicalPrice * 0.5);
 
-  const leftBoxParagraphs = paragraphs.slice(
-    0,
-    Math.ceil(paragraphs.length / 2)
-  );
-  const rightBoxParagraphs = paragraphs.slice(
-    Math.ceil(paragraphs.length / 2)
-  );
+  const splitPoint = Math.ceil(paragraphs.length / 2);
+  const leftBoxParagraphs = paragraphs.slice(0, splitPoint);
+  const rightBoxParagraphs = paragraphs.slice(splitPoint);
 
   const goToCart = () => {
     if (typeof bookstore.setIsCartOpen === 'function') {
@@ -487,8 +365,64 @@ export default function LecturaOnlinePage() {
     }
   };
 
+  const ensureSingleQuantityInStorage = (
+    targetBook: ReaderBookShape,
+    format: 'physical' | 'online',
+    unlocksReading: boolean
+  ) => {
+    const targetId = String(targetBook.id ?? targetBook.title ?? '');
+    if (!targetId) return;
+
+    if (
+      typeof bookstore.buyOnlineAndGoToCart === 'function' &&
+      format === 'online'
+    ) {
+      bookstore.buyOnlineAndGoToCart(targetBook);
+    } else if (typeof bookstore.addToCart === 'function') {
+      bookstore.addToCart(targetBook, {
+        format,
+        unlocksReading,
+        openDrawer: true,
+      });
+    }
+
+    try {
+      const raw = window.localStorage.getItem('casalectora_cart_items');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const normalized = parsed.map(
+            (item: {
+              book?: { id?: string };
+              format?: string;
+              quantity?: number;
+            }) => {
+              if (
+                String(item?.book?.id ?? '') === targetId &&
+                (item?.format ?? 'physical') === format
+              ) {
+                return { ...item, quantity: 1 };
+              }
+              return item;
+            }
+          );
+          window.localStorage.setItem(
+            'casalectora_cart_items',
+            JSON.stringify(normalized)
+          );
+          if (typeof bookstore.updateQuantity === 'function') {
+            bookstore.updateQuantity(targetId, 1, format);
+          }
+        }
+      }
+    } catch {
+      // Ignorar errores de almacenamiento
+    }
+  };
+
   const handleConfirmBuyOnline = () => {
-    if (!book) return;
+    if (!book || purchaseLockRef.current) return;
+    purchaseLockRef.current = true;
 
     try {
       if (bookIdStr) {
@@ -498,25 +432,26 @@ export default function LecturaOnlinePage() {
       // Sin acceso a localStorage
     }
 
-    if (typeof bookstore.buyOnlineAndGoToCart === 'function') {
-      bookstore.buyOnlineAndGoToCart(book);
-    } else if (typeof bookstore.addToCart === 'function') {
-      bookstore.addToCart(book, { format: 'online', unlocksReading: true });
-    }
-
+    ensureSingleQuantityInStorage(book, 'online', true);
     setPaywallChapterNumber(null);
     goToCart();
+
+    window.setTimeout(() => {
+      purchaseLockRef.current = false;
+    }, 500);
   };
 
   const handleBuyPhysical = () => {
-    if (!book) return;
+    if (!book || purchaseLockRef.current) return;
+    purchaseLockRef.current = true;
 
-    if (typeof bookstore.addToCart === 'function') {
-      bookstore.addToCart(book, { format: 'physical', unlocksReading: false });
-    }
-
+    ensureSingleQuantityInStorage(book, 'physical', false);
     setPaywallChapterNumber(null);
     goToCart();
+
+    window.setTimeout(() => {
+      purchaseLockRef.current = false;
+    }, 500);
   };
 
   const handleSelectBook = (item: ReaderBookShape) => {
@@ -556,7 +491,7 @@ export default function LecturaOnlinePage() {
             key={backgroundGifUrl}
             style={{ backgroundImage: `url("${backgroundGifUrl}")` }}
             role="img"
-            aria-label={`GIF animado de ambiente: ${MOOD_LABELS[activeMood]}`}
+            aria-label={`GIF animado de fondo: ${book?.title ?? 'Lectura'}`}
             className="h-full w-full bg-cover bg-center opacity-70 transition-opacity duration-500"
           />
           <div className="absolute inset-0 bg-[#12100e]/60" />
@@ -568,60 +503,68 @@ export default function LecturaOnlinePage() {
               <div className="flex items-center gap-2">
                 <BookOpen className="h-4 w-4 text-[#b4532a]" />
                 <h2 className="font-heading text-sm font-bold text-[#1f1d1b] sm:text-base">
-                  Elige un libro para leer ({allBooks.length} disponibles)
+                  Catálogo de lectura ({allBooks.length} disponibles)
                 </h2>
               </div>
 
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e6dccb] bg-[#fcf9f2] px-3 py-1 text-xs font-medium text-[#5c5349]">
                 <Sparkles className="h-3.5 w-3.5 text-[#b4532a]" />
                 <span>
-                  {isLoadingChapters
-                    ? 'Cargando capítulos...'
-                    : `Ambiente: ${MOOD_LABELS[activeMood]}`}
+                  {isLoadingCatalog
+                    ? 'Cargando catálogo...'
+                    : `Libro: ${book?.title || 'Obra'}`}
                 </span>
               </span>
             </div>
 
-            <div
-              onMouseEnter={() => setIsMarqueePaused(true)}
-              onMouseLeave={() => setIsMarqueePaused(false)}
-              className="relative overflow-hidden py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
+            {allBooks.length > 0 ? (
               <div
-                style={{
-                  animation: 'casalectoraBookMarquee 65s linear infinite',
-                  animationPlayState: isMarqueePaused ? 'paused' : 'running',
-                }}
-                className="flex w-max items-stretch gap-2.5 will-change-transform"
+                onMouseEnter={() => setIsMarqueePaused(true)}
+                onMouseLeave={() => setIsMarqueePaused(false)}
+                className="relative overflow-hidden py-1 scrollbar-none"
               >
-                {[...allBooks, ...allBooks].map((item, loopIdx) => {
-                  const isSelected = String(item.id) === String(book?.id);
-                  return (
-                    <button
-                      key={`${String(item.id)}-${loopIdx}`}
-                      type="button"
-                      onClick={() => handleSelectBook(item)}
-                      className={`shrink-0 rounded-2xl border px-4 py-2.5 text-left transition-colors cursor-pointer ${
-                        isSelected
-                          ? 'border-[#b4532a] bg-[#b4532a] text-[#fffdf9] shadow-xs'
-                          : 'border-[#e6dccb] bg-[#fcf9f2] text-[#1f1d1b] hover:border-[#b4532a]/60'
-                      }`}
-                    >
-                      <p className="max-w-52 truncate text-xs font-bold sm:text-sm">
-                        {item.title}
-                      </p>
-                      <p
-                        className={`max-w-52 truncate text-[11px] ${
-                          isSelected ? 'text-[#fde5d4]' : 'text-[#6e6457]'
+                <div
+                  style={{
+                    animation: 'casalectoraBookMarquee 65s linear infinite',
+                    animationPlayState: isMarqueePaused ? 'paused' : 'running',
+                  }}
+                  className="flex w-max items-stretch gap-2.5 will-change-transform"
+                >
+                  {[...allBooks, ...allBooks].map((item, loopIdx) => {
+                    const isSelected = String(item.id) === String(book?.id);
+                    return (
+                      <button
+                        key={`${String(item.id)}-${loopIdx}`}
+                        type="button"
+                        onClick={() => handleSelectBook(item)}
+                        className={`shrink-0 rounded-2xl border px-4 py-2.5 text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'border-[#b4532a] bg-[#b4532a] text-[#fffdf9] shadow-xs'
+                            : 'border-[#e6dccb] bg-[#fcf9f2] text-[#1f1d1b] hover:border-[#b4532a]/60'
                         }`}
                       >
-                        {item.author}
-                      </p>
-                    </button>
-                  );
-                })}
+                        <p className="max-w-52 truncate text-xs font-bold sm:text-sm">
+                          {item.title}
+                        </p>
+                        <p
+                          className={`max-w-52 truncate text-[11px] ${
+                            isSelected ? 'text-[#fde5d4]' : 'text-[#6e6457]'
+                          }`}
+                        >
+                          {item.author}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            ) : (
+              <p className="py-2 text-xs text-[#6e6457]">
+                {isLoadingCatalog
+                  ? 'Cargando libros disponibles...'
+                  : 'No hay archivos .txt en public/books-txt/ todavía.'}
+              </p>
+            )}
 
             <style jsx>{`
               @keyframes casalectoraBookMarquee {
@@ -635,70 +578,68 @@ export default function LecturaOnlinePage() {
             `}</style>
           </div>
 
-          <div className="mb-8 flex flex-col items-center gap-2">
-            <div className="flex w-full max-w-2xl items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => scrollChaptersStrip('left')}
-                aria-label="Desplazar capítulos a la izquierda"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#fffdf9]/50 bg-[#181512]/70 text-[#fffdf9] transition-colors hover:border-[#b4532a] hover:bg-[#b4532a] cursor-pointer"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
+          {chapters.length > 0 && (
+            <div className="relative z-20 mb-8 flex flex-col items-center gap-2">
+              <div className="flex w-full max-w-2xl items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => scrollChaptersStrip('left')}
+                  aria-label="Desplazar capítulos a la izquierda"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#fffdf9]/50 bg-[#181512]/80 text-[#fffdf9] transition-colors hover:border-[#b4532a] hover:bg-[#b4532a] cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
 
-              <div
-                ref={chaptersStripRef}
-                className={`flex items-center gap-2 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
-                  isUnlocked ? 'max-w-md justify-start' : 'justify-center'
-                }`}
-              >
-                {chapters.map((cap, idx) => {
-                  const isActive = idx === currentIndex;
-                  const isLockedChapter = !isUnlocked && idx >= 3;
-                  return (
-                    <button
-                      key={String(cap.id ?? idx)}
-                      type="button"
-                      onClick={() => handleChapterTabClick(idx, isLockedChapter)}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                        isActive
-                          ? 'border-[#b4532a] bg-[#b4532a] text-[#fffdf9]'
-                          : isLockedChapter
-                          ? 'border-[#fde5d4]/60 bg-[#181512]/65 text-[#fde5d4] hover:border-[#b4532a]'
-                          : 'border-[#fffdf9]/45 bg-[#181512]/65 text-[#fffdf9] hover:border-[#b4532a]'
-                      }`}
-                    >
-                      <span>Cap. {cap.number ?? idx + 1}</span>
-                      {idx < 3 || isUnlocked ? (
-                        <Unlock className="h-3 w-3 opacity-85" />
-                      ) : (
-                        <Lock className="h-3 w-3" />
-                      )}
-                    </button>
-                  );
-                })}
+                <div
+                  ref={chaptersStripRef}
+                  className="flex max-w-md items-center justify-start gap-2 overflow-x-auto px-1 py-1 scrollbar-none"
+                >
+                  {chapters.map((cap, idx) => {
+                    const isActive = idx === safeChapterIndex;
+                    const isLockedChapter = !isUnlocked && idx >= 3;
+                    return (
+                      <button
+                        key={String(cap.id ?? idx)}
+                        type="button"
+                        onClick={() =>
+                          handleChapterTabClick(idx, isLockedChapter)
+                        }
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                          isActive
+                            ? 'border-[#b4532a] bg-[#b4532a] text-[#fffdf9]'
+                            : isLockedChapter
+                            ? 'border-[#fde5d4]/60 bg-[#181512]/75 text-[#fde5d4] hover:border-[#b4532a]'
+                            : 'border-[#fffdf9]/45 bg-[#181512]/75 text-[#fffdf9] hover:border-[#b4532a]'
+                        }`}
+                      >
+                        <span>Cap. {cap.number ?? idx + 1}</span>
+                        {isLockedChapter && <Lock className="h-3 w-3" />}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => scrollChaptersStrip('right')}
+                  aria-label="Desplazar capítulos a la derecha"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#fffdf9]/50 bg-[#181512]/80 text-[#fffdf9] transition-colors hover:border-[#b4532a] hover:bg-[#b4532a] cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => scrollChaptersStrip('right')}
-                aria-label="Desplazar capítulos a la derecha"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#fffdf9]/50 bg-[#181512]/70 text-[#fffdf9] transition-colors hover:border-[#b4532a] hover:bg-[#b4532a] cursor-pointer"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
+              {isUnlocked && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#2f5e52] px-3 py-1 text-xs font-semibold text-[#fffdf9]">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>Todos desbloqueados</span>
+                </span>
+              )}
             </div>
-
-            {isUnlocked && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#2f5e52] px-3 py-1 text-xs font-semibold text-[#fffdf9]">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>Todos desbloqueados</span>
-              </span>
-            )}
-          </div>
+          )}
 
           {isChapterLocked ? (
-            <div className="space-y-5">
+            <div className="space-y-5 rounded-3xl border border-[#fffdf9]/15 bg-[#181512]/60 p-6 sm:p-8 backdrop-blur-xs">
               <div className="flex items-start gap-3">
                 <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#b4532a] text-[#fffdf9]">
                   <Lock className="h-4 w-4" />
@@ -750,63 +691,84 @@ export default function LecturaOnlinePage() {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12">
-              <div className="space-y-4">
-                {leftBoxParagraphs.map((paragraph, i) => (
-                  <p
-                    key={`box-left-${i}`}
-                    className="text-[17px] leading-relaxed font-medium text-[#fffdf9] [text-shadow:0_2px_12px_rgba(12,10,8,0.95)]"
-                  >
-                    {paragraph}
+            <div className="rounded-3xl border border-[#fffdf9]/15 bg-[#181512]/60 p-6 sm:p-8 backdrop-blur-xs">
+              {currentChapter?.title && (
+                <div className="mb-5 border-b border-[#fffdf9]/15 pb-3 text-center">
+                  <p className="text-[11px] font-semibold uppercase tracking-widest text-[#fde5d4]/85">
+                    {book?.title}
                   </p>
-                ))}
-              </div>
+                  <h3 className="mt-1 font-heading text-base font-bold text-[#fffdf9] sm:text-lg [text-shadow:0_2px_10px_rgba(12,10,8,0.95)]">
+                    {currentChapter.title}
+                  </h3>
+                </div>
+              )}
 
-              <div className="space-y-4">
-                {rightBoxParagraphs.map((paragraph, i) => (
-                  <p
-                    key={`box-right-${i}`}
-                    className="text-[17px] leading-relaxed font-medium text-[#fffdf9] [text-shadow:0_2px_12px_rgba(12,10,8,0.95)]"
-                  >
-                    {paragraph}
-                  </p>
-                ))}
+              <div
+                key={`${bookIdStr}-cap-${safeChapterIndex}`}
+                className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12"
+              >
+                <div className="reader-scroll max-h-[65vh] space-y-4 overflow-y-auto pr-3">
+                  {leftBoxParagraphs.map((paragraph, i) => (
+                    <p
+                      key={`box-left-${safeChapterIndex}-${i}`}
+                      className="reader-prose font-medium text-[#fffdf9] [text-shadow:0_2px_12px_rgba(12,10,8,0.95)]"
+                    >
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
+
+                <div className="reader-scroll max-h-[65vh] space-y-4 overflow-y-auto pr-3">
+                  {rightBoxParagraphs.map((paragraph, i) => (
+                    <p
+                      key={`box-right-${safeChapterIndex}-${i}`}
+                      className="reader-prose font-medium text-[#fffdf9] [text-shadow:0_2px_12px_rgba(12,10,8,0.95)]"
+                    >
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
               </div>
             </div>
           )}
 
-          <div className="mt-10 flex items-center justify-between gap-4 pt-2">
-            <button
-              type="button"
-              disabled={currentIndex === 0}
-              onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#fffdf9]/50 bg-[#181512]/70 px-4 py-2 text-xs font-semibold text-[#fffdf9] transition-colors hover:border-[#b4532a] hover:bg-[#b4532a] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              <span>Capítulo anterior</span>
-            </button>
+          {chapters.length > 0 && (
+            <div className="mt-10 flex items-center justify-between gap-4 pt-2">
+              <button
+                type="button"
+                disabled={safeChapterIndex === 0}
+                onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#fffdf9]/50 bg-[#181512]/70 px-4 py-2 text-xs font-semibold text-[#fffdf9] transition-colors hover:border-[#b4532a] hover:bg-[#b4532a] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                <span>Capítulo anterior</span>
+              </button>
 
-            <span className="text-xs font-semibold text-[#fffdf9] [text-shadow:0_2px_10px_rgba(12,10,8,0.95)]">
-              Capítulo {currentIndex + 1} de {chapters.length}
-            </span>
+              <span className="text-xs font-semibold text-[#fffdf9] [text-shadow:0_2px_10px_rgba(12,10,8,0.95)]">
+                Capítulo {safeChapterIndex + 1} de {chapters.length}
+              </span>
 
-            <button
-              type="button"
-              disabled={currentIndex === chapters.length - 1}
-              onClick={() => {
-                const nextIdx = Math.min(chapters.length - 1, currentIndex + 1);
-                if (!isUnlocked && nextIdx >= 3) {
-                  setPaywallChapterNumber(chapters[nextIdx]?.number ?? 4);
-                  return;
-                }
-                setCurrentIndex(nextIdx);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#fffdf9]/50 bg-[#181512]/70 px-4 py-2 text-xs font-semibold text-[#fffdf9] transition-colors hover:border-[#b4532a] hover:bg-[#b4532a] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
-            >
-              <span>Capítulo siguiente</span>
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+              <button
+                type="button"
+                disabled={safeChapterIndex === chapters.length - 1}
+                onClick={() => {
+                  const nextIdx = Math.min(
+                    chapters.length - 1,
+                    safeChapterIndex + 1
+                  );
+                  if (!isUnlocked && nextIdx >= 3) {
+                    setPaywallChapterNumber(chapters[nextIdx]?.number ?? 4);
+                    return;
+                  }
+                  setCurrentIndex(nextIdx);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#fffdf9]/50 bg-[#181512]/70 px-4 py-2 text-xs font-semibold text-[#fffdf9] transition-colors hover:border-[#b4532a] hover:bg-[#b4532a] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+              >
+                <span>Capítulo siguiente</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
 
         {paywallChapterNumber !== null && (
@@ -814,7 +776,7 @@ export default function LecturaOnlinePage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="paywall-modal-title"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#12100e]/75 p-4 backdrop-blur-xs"
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-[#12100e]/75 p-4 backdrop-blur-xs"
           >
             <div className="w-full max-w-md rounded-3xl border border-[#e6dccb] bg-[#fffdf9] p-6 text-[#1f1d1b] shadow-2xl">
               <div className="flex items-start justify-between gap-3">
