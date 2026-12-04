@@ -18,12 +18,21 @@ import {
   Trash2,
   Underline,
 } from 'lucide-react';
-import { UserDraft } from '@/types/bookstore';
 import { STORE_MEDIA } from '@/data/booksData';
 import { RevealOnScroll } from '@/components/atoms/RevealOnScroll';
 import { GifMedia } from '@/components/atoms/GifMedia';
 import { Button } from '@/components/atoms/Button';
 import { Badge } from '@/components/atoms/Badge';
+
+interface EditorDraft {
+  id: string;
+  title: string;
+  author: string;
+  category: string;
+  fontFamily: string;
+  htmlContent: string;
+  savedAt: string;
+}
 
 const INITIAL_EDITOR_HTML =
   '<p><span class="dropcap">E</span>l taller permanecía en calma cuando la primera luz atravesaba los cristales esmerilados. Sobre la mesa, las páginas aguardaban el ritmo de una nueva historia.</p><blockquote>«Escribir es ordenar la memoria y darle forma en el papel.»</blockquote><p>Usa la barra superior para cambiar tipografía, tamaño de letra, citas, subtítulos o listas.</p>';
@@ -37,7 +46,7 @@ export const WordEditorSection: React.FC = () => {
   const [category, setCategory] = useState<string>('Ficción');
   const [fontFamily, setFontFamily] = useState<string>('font-body');
   const [fontSizePx, setFontSizePx] = useState<number>(17);
-  const [drafts, setDrafts] = useState<UserDraft[]>([]);
+  const [drafts, setDrafts] = useState<EditorDraft[]>([]);
   const [wordCount, setWordCount] = useState<number>(0);
   const [charCount, setCharCount] = useState<number>(0);
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
@@ -72,7 +81,7 @@ export const WordEditorSection: React.FC = () => {
 
   const handleSaveDraft = () => {
     if (!editorRef.current) return;
-    const draft: UserDraft = {
+    const draft: EditorDraft = {
       id: `draft-${Date.now()}`,
       title: title.trim() || 'Manuscrito sin título',
       author: author.trim() || 'Autor/a',
@@ -113,7 +122,7 @@ export const WordEditorSection: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const handleLoadDraft = (draft: UserDraft) => {
+  const handleLoadDraft = (draft: EditorDraft) => {
     setTitle(draft.title);
     setAuthor(draft.author);
     setCategory(draft.category);
@@ -147,7 +156,7 @@ export const WordEditorSection: React.FC = () => {
                 type="button"
                 onClick={() => applyFormat('bold')}
                 aria-label="Negrita"
-                className="rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0] cursor-pointer"
+                className="cursor-pointer rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0]"
               >
                 <Bold className="h-4 w-4" />
               </button>
@@ -155,7 +164,7 @@ export const WordEditorSection: React.FC = () => {
                 type="button"
                 onClick={() => applyFormat('italic')}
                 aria-label="Cursiva"
-                className="rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0] cursor-pointer"
+                className="cursor-pointer rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0]"
               >
                 <Italic className="h-4 w-4" />
               </button>
@@ -163,7 +172,7 @@ export const WordEditorSection: React.FC = () => {
                 type="button"
                 onClick={() => applyFormat('underline')}
                 aria-label="Subrayado"
-                className="rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0] cursor-pointer"
+                className="cursor-pointer rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0]"
               >
                 <Underline className="h-4 w-4" />
               </button>
@@ -172,7 +181,7 @@ export const WordEditorSection: React.FC = () => {
                 type="button"
                 onClick={() => applyFormat('formatBlock', 'h3')}
                 aria-label="Subtítulo"
-                className="rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0] cursor-pointer"
+                className="cursor-pointer rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0]"
               >
                 <Heading2 className="h-4 w-4" />
               </button>
@@ -180,7 +189,7 @@ export const WordEditorSection: React.FC = () => {
                 type="button"
                 onClick={() => applyFormat('formatBlock', 'blockquote')}
                 aria-label="Cita"
-                className="rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0] cursor-pointer"
+                className="cursor-pointer rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0]"
               >
                 <Quote className="h-4 w-4" />
               </button>
@@ -188,7 +197,7 @@ export const WordEditorSection: React.FC = () => {
                 type="button"
                 onClick={() => applyFormat('insertUnorderedList')}
                 aria-label="Lista"
-                className="rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0] cursor-pointer"
+                className="cursor-pointer rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0]"
               >
                 <List className="h-4 w-4" />
               </button>
@@ -197,7 +206,7 @@ export const WordEditorSection: React.FC = () => {
                 type="button"
                 onClick={() => applyFormat('justifyLeft')}
                 aria-label="Alinear izquierda"
-                className="rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0] cursor-pointer"
+                className="cursor-pointer rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0]"
               >
                 <AlignLeft className="h-4 w-4" />
               </button>
@@ -205,7 +214,7 @@ export const WordEditorSection: React.FC = () => {
                 type="button"
                 onClick={() => applyFormat('justifyCenter')}
                 aria-label="Centrar"
-                className="rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0] cursor-pointer"
+                className="cursor-pointer rounded-lg p-2 text-[#36322e] hover:bg-[#f4ede0]"
               >
                 <AlignCenter className="h-4 w-4" />
               </button>
@@ -330,7 +339,7 @@ export const WordEditorSection: React.FC = () => {
                       max={24}
                       value={fontSizePx}
                       onChange={(e) => setFontSizePx(Number(e.target.value))}
-                      className="mt-2.5 w-full accent-[#b4532a] cursor-pointer"
+                      className="mt-2.5 w-full cursor-pointer accent-[#b4532a]"
                     />
                   </div>
                 </div>
@@ -357,7 +366,7 @@ export const WordEditorSection: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleLoadDraft(d)}
-                          className="truncate text-left font-semibold text-[#1f1d1b] hover:text-[#b4532a] cursor-pointer"
+                          className="cursor-pointer truncate text-left font-semibold text-[#1f1d1b] hover:text-[#b4532a]"
                         >
                           {d.title} ({d.savedAt})
                         </button>
@@ -365,7 +374,7 @@ export const WordEditorSection: React.FC = () => {
                           type="button"
                           onClick={() => handleDeleteDraft(d.id)}
                           aria-label="Borrar borrador"
-                          className="text-[#9a3412] hover:opacity-80 cursor-pointer"
+                          className="cursor-pointer text-[#9a3412] hover:opacity-80"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -376,8 +385,8 @@ export const WordEditorSection: React.FC = () => {
               </div>
 
               <GifMedia
-                src={STORE_MEDIA.editorDeskGif}
-                alt="Animación de escritura"
+                src={STORE_MEDIA.heroReadingGif}
+                alt="Animación de lectura y escritura"
                 width={380}
                 height={200}
                 className="h-36 w-full"

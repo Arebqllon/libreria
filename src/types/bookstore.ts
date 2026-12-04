@@ -10,6 +10,7 @@ export type BookCategory =
   | string;
 
 export interface Chapter {
+  isFree: any;
   id: string;
   number: number;
   title: string;
@@ -19,6 +20,8 @@ export interface Chapter {
 }
 
 export interface Book {
+  totalChapters: number;
+  coverColor: string;
   id: string;
   title: string;
   author: string;
