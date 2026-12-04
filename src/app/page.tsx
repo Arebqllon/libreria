@@ -14,13 +14,10 @@ import {
   Compass,
   Feather,
   Heart,
-  HelpCircle,
   Layers,
   Library,
   PenTool,
-  Quote,
-  ShoppingBag,
-  Sparkles,
+  Smartphone,
 } from 'lucide-react';
 import { Book } from '@/types/bookstore';
 import { useBookstore } from '@/context/BookstoreContext';
@@ -32,6 +29,10 @@ import { RevealOnScroll } from '@/components/atoms/RevealOnScroll';
 import { Button } from '@/components/atoms/Button';
 import { normalizeCatalogBooks } from '@/utils/bookCatalogOverrides';
 import { FloatingPetalsBackground } from '@/components/atoms/FloatingPetalsBackground';
+
+const APK_DOWNLOAD_URL =
+  'https://github.com/Arebqllon/libreria/releases/download/v1.0.0/casalectora-bono.apk';
+const APK_QR_IMAGE_SRC = '/images/apk-download-qr.jpg';
 
 const MOOD_FILTERS = [
   { id: 'todos', label: 'Todos', hint: 'Selección general de la casa' },
@@ -94,21 +95,6 @@ const EDITORIAL_PILLARS = [
       'Tipografías, tamaño, alineación y citas',
       'Copiar texto o descargar en .TXT',
     ],
-  },
-];
-
-const QUICK_FAQS = [
-  {
-    q: '¿Cómo guardo un libro en Mi Lista?',
-    a: 'Pulsa el ícono de corazón en la tarjeta de cualquier libro en Inicio o Categorías; al ponerse rojo queda guardado en Mi Lista.',
-  },
-  {
-    q: '¿Dónde leo los capítulos completos?',
-    a: 'Puedes elegir un libro desde las tarjetas o ir directamente a Lectura Online en el menú superior.',
-  },
-  {
-    q: '¿Se pierden mis textos al cerrar o recargar en Redactar?',
-    a: 'No: tus borradores, páginas, notas de escena y metas de palabras se guardan en el navegador.',
   },
 ];
 
@@ -385,7 +371,7 @@ export default function HomePage() {
                         key={mood.id}
                         type="button"
                         onClick={() => setSelectedMood(mood.id)}
-                        className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                           active
                             ? 'bg-[#b4532a] text-[#fffdf9]'
                             : 'bg-[#fcf9f2] text-[#5c5349] hover:text-[#1f1d1b]'
@@ -545,7 +531,7 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => setShowMoreBooks((prev) => !prev)}
-                    className="rounded-full border border-[#e2d7c3] bg-[#fffdf9] px-4 py-2 text-xs font-bold text-[#1f1d1b] transition-colors hover:border-[#b4532a] hover:text-[#9a3412] cursor-pointer"
+                    className="cursor-pointer rounded-full border border-[#e2d7c3] bg-[#fffdf9] px-4 py-2 text-xs font-bold text-[#1f1d1b] transition-colors hover:border-[#b4532a] hover:text-[#9a3412]"
                   >
                     {showMoreBooks ? 'Mostrar menos' : 'Ver más libros'}
                   </button>
@@ -554,7 +540,7 @@ export default function HomePage() {
                   type="button"
                   onClick={() => scrollCarousel('left')}
                   aria-label="Desplazar fila a la izquierda"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2d7c3] bg-[#fffdf9] text-[#1f1d1b] hover:border-[#b4532a] cursor-pointer"
+                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#e2d7c3] bg-[#fffdf9] text-[#1f1d1b] hover:border-[#b4532a]"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
@@ -562,7 +548,7 @@ export default function HomePage() {
                   type="button"
                   onClick={() => scrollCarousel('right')}
                   aria-label="Desplazar fila a la derecha"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2d7c3] bg-[#fffdf9] text-[#1f1d1b] hover:border-[#b4532a] cursor-pointer"
+                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#e2d7c3] bg-[#fffdf9] text-[#1f1d1b] hover:border-[#b4532a]"
                 >
                   <ArrowRight className="h-4 w-4" />
                 </button>
@@ -658,7 +644,63 @@ export default function HomePage() {
           </div>
         </section>
 
-       
+        {/* 8. Descarga APK y código QR para celular */}
+        <section
+          id="descargar-apk"
+          className="border-b border-[#e6dccb] bg-[#f6f0e4]/85 py-14 sm:py-16"
+        >
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <RevealOnScroll>
+              <div className="grid grid-cols-1 items-center gap-8 rounded-3xl border border-[#e6dccb] bg-[#fffdf9]/95 p-6 shadow-xs sm:p-8 lg:grid-cols-12">
+                <div className="lg:col-span-7">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#b4532a]">
+                    <Smartphone className="h-3.5 w-3.5" />
+                    Android · Juego y Bono
+                  </span>
+                  <h2 className="mt-1 font-heading text-2xl font-bold text-[#1f1d1b] sm:text-3xl">
+                    Descarga el APK en tu celular
+                  </h2>
+                  <p className="mt-3 text-sm leading-relaxed text-[#5c5349]">
+                    Escanea el código QR desde tu teléfono o usa el botón de
+                    descarga directa para instalar el paquete APK desde{' '}
+                    <span className="font-semibold text-[#1f1d1b]">
+                      https://libreria-ed1x.vercel.app/
+                    </span>{' '}
+                    y jugar los niveles y el modo bono en Android.
+                  </p>
+
+                  <div className="mt-6 flex flex-wrap items-center gap-3">
+                    <a
+                      href={APK_DOWNLOAD_URL}
+                      download="casalectora-bono.apk"
+                      className="inline-flex items-center justify-center rounded-full bg-[#b4532a] px-5 py-2.5 text-xs font-bold text-[#fffdf9] transition-colors hover:bg-[#9a3412]"
+                    >
+                      Descargar APK
+                    </a>
+                    <span className="text-xs text-[#6e6457]">
+                      Si Android lo solicita, permite instalar desde tu
+                      navegador o gestor de archivos.
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-[#e6dccb] bg-[#fcf9f2] p-5 text-center lg:col-span-5">
+                  <img
+                    src={APK_QR_IMAGE_SRC}
+                    alt="Código QR para descargar el APK de CasaLectora"
+                    className="h-44 w-44 rounded-xl border border-[#e6dccb] bg-white p-2 object-contain"
+                  />
+                  <p className="mt-3 text-xs font-semibold text-[#1f1d1b]">
+                    Escanea con la cámara de tu celular
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#6e6457]">
+                    Enlace directo al instalador APK para Android
+                  </p>
+                </div>
+              </div>
+            </RevealOnScroll>
+          </div>
+        </section>
       </div>
     </BookstoreTemplate>
   );
