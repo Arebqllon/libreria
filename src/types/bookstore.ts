@@ -1,4 +1,3 @@
-// src/types/bookstore.ts
 export type PurchaseFormat = 'physical' | 'online';
 
 export type BookCategory =
@@ -10,13 +9,13 @@ export type BookCategory =
   | string;
 
 export interface Chapter {
-  isFree: any;
-  id: string;
+  id?: string;
   number: number;
   title: string;
-  gifUrl: string;
-  isPremium: boolean;
-  content: string[];
+  gifUrl?: string;
+  isFree?: boolean;
+  isPremium?: boolean;
+  content: string[] | string;
 }
 
 export interface Book {

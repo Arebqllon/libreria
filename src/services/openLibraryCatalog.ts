@@ -1,28 +1,34 @@
 // src/services/openLibraryCatalog.ts
-import { Book } from '@/types/bookstore';
+import { Book, Chapter } from '@/types/bookstore';
 
 export interface CatalogBook extends Book {
   openLibraryKey?: string;
+  gutenbergId?: number;
+  textUrl?: string;
 }
 
-type BookstoreChapter = Book['chapters'] extends Array<infer T>
-  ? T
-  : {
-      number: number;
-      title: string;
-      content: string[];
-    };
-
-const DEFAULT_CHAPTERS: BookstoreChapter[] = [
+const DEFAULT_CHAPTERS: Chapter[] = [
   {
+    id: 'default-cap-1',
     number: 1,
     title: 'Apertura del umbral',
+    isFree: true,
+    isPremium: false,
     content: [
       'En el silencio de la tarde, las páginas guardan el pulso de quienes caminaron estas líneas antes que nosotros.',
       'Cada capítulo abre una habitación distinta donde el tiempo se detiene para escuchar con calma.',
     ],
   },
-] as BookstoreChapter[];
+];
+
+const COVER_PALETTE = [
+  '#7c2d12',
+  '#1b5e5a',
+  '#b4532a',
+  '#6b4f3a',
+  '#9a3412',
+  '#2f5e52',
+];
 
 export const FALLBACK_SUBJECT_BOOKS: CatalogBook[] = [
   {
@@ -32,6 +38,8 @@ export const FALLBACK_SUBJECT_BOOKS: CatalogBook[] = [
     category: 'Ficción',
     price: 54000,
     digitalPrice: 27000,
+    totalChapters: DEFAULT_CHAPTERS.length,
+    coverColor: COVER_PALETTE[0],
     gifUrl: 'https://covers.openlibrary.org/b/id/8231856-L.jpg',
     synopsis:
       'K. llega a una aldea nevada bajo el dominio de un castillo inaccesible y enfrenta laberintos administrativos y existenciales.',
@@ -44,6 +52,8 @@ export const FALLBACK_SUBJECT_BOOKS: CatalogBook[] = [
     category: 'Clásicos',
     price: 48000,
     digitalPrice: 24000,
+    totalChapters: DEFAULT_CHAPTERS.length,
+    coverColor: COVER_PALETTE[1],
     gifUrl: 'https://covers.openlibrary.org/b/id/8406786-L.jpg',
     synopsis:
       'La cólera de Aquiles y el destino de los héroes ante las murallas de Troya en una edición clásica.',
@@ -56,6 +66,8 @@ export const FALLBACK_SUBJECT_BOOKS: CatalogBook[] = [
     category: 'Ficción',
     price: 62000,
     digitalPrice: 31000,
+    totalChapters: DEFAULT_CHAPTERS.length,
+    coverColor: COVER_PALETTE[2],
     gifUrl: 'https://covers.openlibrary.org/b/id/8739161-L.jpg',
     synopsis:
       'La saga de la familia Buendía en Macondo entre memorias, prodigios y ciclos del tiempo.',
@@ -68,6 +80,8 @@ export const FALLBACK_SUBJECT_BOOKS: CatalogBook[] = [
     category: 'Fantasía',
     price: 56000,
     digitalPrice: 28000,
+    totalChapters: DEFAULT_CHAPTERS.length,
+    coverColor: COVER_PALETTE[3],
     gifUrl: 'https://covers.openlibrary.org/b/id/10523345-L.jpg',
     synopsis:
       'Un libro dentro de otro libro que invita a cruzar hacia Fantasía y salvar su reino de la Nada.',
@@ -80,6 +94,8 @@ export const FALLBACK_SUBJECT_BOOKS: CatalogBook[] = [
     category: 'Clásicos',
     price: 52000,
     digitalPrice: 26000,
+    totalChapters: DEFAULT_CHAPTERS.length,
+    coverColor: COVER_PALETTE[4],
     gifUrl: 'https://covers.openlibrary.org/b/id/12818862-L.jpg',
     synopsis:
       'Elizabeth Bennet y Fitzwilliam Darcy en una comedia de costumbres sobre el orgullo y las primeras impresiones.',
@@ -92,6 +108,8 @@ export const FALLBACK_SUBJECT_BOOKS: CatalogBook[] = [
     category: 'Fantasía',
     price: 42000,
     digitalPrice: 21000,
+    totalChapters: DEFAULT_CHAPTERS.length,
+    coverColor: COVER_PALETTE[5],
     gifUrl: 'https://covers.openlibrary.org/b/id/8226125-L.jpg',
     synopsis:
       'La caída por la madriguera hacia un mundo de lógica invertida, naipes vivos y acertijos.',
@@ -188,6 +206,8 @@ export async function fetchOpenLibrarySubjectCatalog(
                   : 'Ficción',
             price: 48000 + idx * 2000,
             digitalPrice: 24000 + idx * 1000,
+            totalChapters: DEFAULT_CHAPTERS.length,
+            coverColor: COVER_PALETTE[idx % COVER_PALETTE.length],
             gifUrl: searchedCover ?? fallbackCover,
             synopsis: `Edición de "${title}" curada para el catálogo de CasaLectora.`,
             chapters: DEFAULT_CHAPTERS,
@@ -208,13 +228,6 @@ export async function fetchOpenLibrarySubjectCatalog(
   } catch {
     return FALLBACK_SUBJECT_BOOKS;
   }
-}
-
-// En src/services/openLibraryCatalog.ts
-export interface CatalogBook extends Book {
-  openLibraryKey?: string;
-  gutenbergId?: number;
-  textUrl?: string;
 }
 
 const gutenbergCache = new Map<
